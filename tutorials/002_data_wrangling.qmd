@@ -1,0 +1,168 @@
+---
+title: "Data Wrangling with Python"
+author: "Sarah Stueve"
+toc: true
+date-modified: last-modified
+---
+
+<!-- TODO: add an intro paragraph about the dataset -->
+
+#### Learning Objectives
+
+<!-- TODO: add learning objectives -->
+
+Download data: [race/ethnicity according to the 2010 census](https://www.prisonpolicy.org/data/race_ethnicity_gender_2010.xlsx)
+
+## Setup {#sec-setup}
+
+Before we get into the nitty-gritty of this tutorial, first we need to set up our development environment.
+
+### Create subfolders to keep our project organized
+
+We will first create two folders, one called `data` and one called `output`, inside the project folder we just created. To do this using Python, we can run the following code:
+
+```{python}
+#| eval: false
+import os # os for "operating system"
+# "mkdir" stands for "make directory" (a "directory" is just a folder!)
+os.mkdir('data')
+os.mkdir('output')
+```
+
+Once you've created the two folders, we'll move the data we just downloaded into your new `data` folder. Drag and drop the data file from where you saved it into the `data` folder.
+
+:::{.callout-important title="Package installation for Colab (or otherwise)"}
+If you're using Google Colab, run the `pip` command below to make sure these packages are installed. If you have a local installation and use either `pip` or `uv` to install packages, you can still run the code below if there are any packages you need to install.
+:::
+```{python}
+#| code-fold: true
+#| code-summary: "pip command"
+#| eval: false
+!pip3 install pandas numpy matplotlib seaborn openpyxl
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "uv command (local installs)"
+#| eval: false
+
+# ideally, run this in Terminal without the !,
+# if installing locally!
+!uv add pandas numpy matplotlib seaborn openpyxl
+```
+
+### Import packages
+
+Import needed packages (Pandas and OS). Here is a link to [`pandas` documentation](https://pandas.pydata.org/docs/)
+
+```{python}
+import os
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+```
+
+## Reading in our data
+
+Use Python's `os` module to list contents of data directory to verify that you have the data (and you know where it is)
+
+```{python}
+os.listdir("data")
+```
+
+Use Pandas [`read_excel`](https://pandas.pydata.org/docs/reference/api/pandas.read_excel.html) method to read Excel sheet into Pandas DataFrame
+
+```{python}
+incarceration_data_2010 = pd.read_excel("data/race_ethnicity_gender_2010.xlsx",
+                                      sheet_name = "Total",
+                                      skiprows = range(4))
+incarceration_data_2010.head()
+```
+
+## Wrangle the data
+
+### Filter to Arizona
+
+Select row where `Geography == Arizona` and list column names
+
+```{python}
+az_data = incarceration_data_2010[incarceration_data_2010['Geography'] == 'Arizona'].copy()
+az_data.columns
+```
+
+### Select the incarceration rate columns
+
+We want only the columns that start with "Incarceration Rate", plus the `Geography` column
+
+```{python}
+az_incarceration_rate = az_data[['Geography'] +
+                                [col_name for col_name in az_data.columns if "Incarceration rate" in col_name]].copy()
+az_incarceration_rate
+```
+
+### Tidy the data with melt
+
+Create "tidied" dataframe that contains columns for geography, race/ethnicity, and incarceration rate. For an elegant solution, use [Pandas.DataFrame.melt](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.melt.html):
+
+```{python}
+# update column names
+az_incarceration_rate.columns = ["geography", "Population at large"] + [value.replace("Incarceration rate: ", "")
+                                      for value in az_incarceration_rate.columns[2:]]
+# use melt to create reshaped dataframe
+az_incarc_rate_tidy = az_incarceration_rate.melt(id_vars = ['geography'], # columns that should not change
+                           var_name = "race_ethnicity", # name of column that will contain old col/var names
+                           value_name = "incarceration_rate") # name of column that will contain values
+az_incarc_rate_tidy
+```
+
+Alternatively, you can implement it yourself:
+
+```{python}
+incarceration_rate = az_incarceration_rate.iloc[0, 1:].copy()
+geo = np.full(len(incarceration_rate), az_data.Geography.values.copy())
+race_ethnicity = ['Population at large'] + [col_name.replace('Incarceration rate: ', '') for col_name in az_incarceration_rate.columns[2:]]
+az_incarceration_rate_tidy = pd.DataFrame(np.column_stack((geo, race_ethnicity, incarceration_rate)), columns = ['geography', 'race_ethnicity', 'incarceration_rate'])
+az_incarceration_rate_tidy
+```
+
+### Convert types and sort
+
+If we want, we can change the type of the `incarceration_rate` column to float! Right now, pandas is storing these values with the `object` data type (a general-purpose type pandas uses when a column isn't stored as a single numeric type), rather than as numbers. You can often still work with these values without changing the type, but we're including this step to demonstrate how you might do this (if you needed to) in Python:
+
+```{python}
+az_incarc_rate_tidy.incarceration_rate = az_incarc_rate_tidy.incarceration_rate.astype(float)
+```
+
+Sort values in descending order by `incarceration_rate`
+
+```{python}
+az_incarc_rate_tidy = az_incarc_rate_tidy.sort_values("incarceration_rate", ascending = False)
+```
+
+## Visualize the data
+
+Use [seaborn](https://seaborn.pydata.org/examples/part_whole_bars.html) to plot data.
+
+```{python}
+sns.set_color_codes("pastel")
+ax = sns.barplot(x="incarceration_rate", y="race_ethnicity", data=az_incarc_rate_tidy, color="b")
+ax.set(xlabel = "incarceration rate per 100k ",
+       ylabel = "",
+       title = "Incarceration rates per 100k people in Arizona")
+plt.show()
+```
+
+## Save the tidy data
+
+Write tidy data to csv file
+
+```{python}
+az_incarc_rate_tidy.to_csv('output/az_incarceration_rates_2010.csv', index = False)
+```
+
+## Takeaways
+
+<!-- TODO: add takeaways -->
+
+For more examples and instruction on creating visualizations using Python, see the [Intro to Data Visualization](000_intro_to_visualization.qmd) tutorial.

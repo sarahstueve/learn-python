@@ -6,3 +6,4 @@ This page is in development, but will hold workshops on several Python topics.
 
 - [Intro to Data Visualization](tutorials/000_intro_to_visualization.qmd)
 - [Intro to Linear Regression](tutorials/001_intro_to_lin_reg_compas.qmd)
+- [Data Wrangling](tutorials/002_data_wrangling.qmd)
